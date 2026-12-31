@@ -6,7 +6,7 @@ const kartu = { kerusakan: 'Jenis kerusakan', gejala: 'Gejala', aturan: 'Aturan 
 <template>
   <div class="stats">
     <div class="box" v-for="(label, t) in kartu" :key="t">
-      <strong>{{ db[t].length }}</strong>{{ label }}<br><RouterLink :to="'/' + t">Kelola data</RouterLink>
+      <strong>{{ db[t].length }}</strong>{{ label }}<br><RouterLink :to="'/admin/' + t">Kelola data</RouterLink>
     </div>
   </div>
   <div class="box">

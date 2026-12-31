@@ -1,6 +1,6 @@
 <script setup>
 import { ref } from 'vue'
-import { db } from './store'
+import { db, supabase, riwayat } from './store'
 import { diagnosa } from './cf'
 
 const skala = [[0, 'Tidak dialami / tidak yakin'], [0.2, 'Sedikit yakin'], [0.4, 'Cukup yakin'],
@@ -23,6 +23,20 @@ function proses() {
   pesan.value = ''
   output.value = diagnosa(fakta.value, db.aturan)
   scrollTo(0, 0)
+  catat(output.value.hasil)
+}
+
+// simpan ke database dan ke riwayat perangkat ini
+async function catat(hasil) {
+  if (!hasil.length) return
+  riwayat.unshift({ waktu: Date.now(), hasil: hasil.map(h => ({ nama: cari('kerusakan', h.kode).nama, persen: (h.nilai * 100).toFixed(2) })) })
+  riwayat.splice(20)
+  try { localStorage.setItem('riwayat', JSON.stringify(riwayat)) } catch {}
+  const { error } = await supabase.rpc('simpan_konsultasi', {
+    p_detail: db.gejala.filter(g => fakta.value[g.kode]).map(g => ({ id_gejala: g.id, cf_user: fakta.value[g.kode] })),
+    p_hasil: hasil.map(h => ({ id_kerusakan: cari('kerusakan', h.kode).id, cf_akhir: +h.nilai.toFixed(6) }))
+  })
+  if (error) pesan.value = 'Hasil tampil, tetapi gagal disimpan: ' + error.message
 }
 function ulang() { fakta.value = {}; output.value = null }
 const cari = (t, kode) => db[t].find(x => x.kode === kode)
@@ -53,7 +67,8 @@ const persen = v => (v * 100).toFixed(2) + '%'
   </form>
 
   <template v-else>
-    <div v-if="!output.hasil.length" class="box">Belum ada aturan untuk gejala yang dipilih.</div>
+    <p v-if="pesan" class="box pesan">{{ pesan }}</p>
+    <div v-if="!output.hasil.length" class="box">Diagnosis tidak dapat ditentukan.</div>
     <template v-else>
       <div class="box pesan">
         <h2>{{ cari('kerusakan', output.hasil[0].kode).nama }} ({{ persen(output.hasil[0].nilai) }})</h2>
